@@ -47,7 +47,10 @@ The **TestFlight** workflow (`.github/workflows/testflight.yml`) builds the app 
 2. **Create the app.** On appstoreconnect.apple.com open **Apps**, add a **New App** for iOS and choose that bundle ID. The name must be unique on the App Store; the name on the phone stays "Brunello".
 3. **Create an API key.** In App Store Connect open **Users and Access > Integrations > App Store Connect API**, generate a team key with **Admin** access and download the `.p8` file. Note the **Key ID** and the **Issuer ID**.
 4. **Add four secrets** in the GitHub repository under **Settings > Secrets and variables > Actions**: `APP_STORE_CONNECT_KEY_ID`, `APP_STORE_CONNECT_ISSUER_ID`, `APP_STORE_CONNECT_PRIVATE_KEY` (the full text of the `.p8` file) and `APPLE_TEAM_ID` (the ten characters under **Membership details** on developer.apple.com).
-5. **Run the workflow.** A few minutes after it finishes, the build appears in the app's **TestFlight** tab in App Store Connect. Add yourself and the other parent as testers there, then install it from the TestFlight app on the iPhone.
+5. **Run the workflow.** It first checks the four secrets and stops with a plain message when one is missing or badly pasted. A few minutes after it finishes, the build appears in the app's **TestFlight** tab in App Store Connect.
+6. **Add the testers.** In the **TestFlight** tab, add yourself and the other parent, then install the app from the TestFlight app on the iPhone. An **internal** tester gets the build straight away but must first be invited to your team under **Users and Access**. An **external** tester only needs an email or a link, but Apple reviews the first build before they can install it.
+
+Before anyone opens the app, make sure **Allow anonymous sign-ins** is on in Supabase (step 1 of *Running the app*); with it off, every phone stops at "Can't reach the diary".
 
 The first parent to open the app adds the pet and sends the invite code; the second one joins with it.
 
