@@ -30,6 +30,11 @@ struct DiaryService: Sendable {
         return session.user.id
     }
 
+    /// Drops the local session after the account is deleted, so the next start creates a new one.
+    func signOut() async throws {
+        try await client.auth.signOut()
+    }
+
     // MARK: - Family
 
     /// Loads the pet and its parents, or nil when this person has not created or joined a pet yet.
@@ -58,11 +63,21 @@ struct DiaryService: Sendable {
     }
 
     func joinPet(inviteCode: String, parentName: String, parentNickname: String) async throws {
-        try await callFamilyAction("join_pet", params: [
-            "code": inviteCode,
-            "parent_name": parentName,
-            "parent_nickname": parentNickname,
-        ])
+        do {
+            // PostgREST turns a NULL pet into JSON null or an object whose fields are all null.
+            struct JoinResult: Decodable { let id: UUID? }
+            let result: JoinResult = try await client.rpc("join_pet", params: [
+                "code": inviteCode,
+                "parent_name": parentName,
+                "parent_nickname": parentNickname,
+            ]).execute().value
+            if result.id == nil { throw DiaryError.inviteNotFound }
+        } catch let error as PostgrestError {
+            if let diaryError = DiaryError(serverMessage: error.message) { throw diaryError }
+            throw error
+        } catch is DecodingError {
+            throw DiaryError.inviteNotFound
+        }
     }
 
     func updatePet(id: UUID, name: String, species: Species, currencyCode: String) async throws {
@@ -86,10 +101,29 @@ struct DiaryService: Sendable {
             .execute()
     }
 
+    /// Issues a new invite code when the second seat is empty.
+    func refreshInviteCode() async throws {
+        try await callFamilyAction("refresh_invite_code", params: [:])
+    }
+
+    /// Leaves the family. The remaining parent keeps the diary.
+    func leaveFamily() async throws {
+        try await callFamilyAction("leave_family", params: [:])
+    }
+
+    /// Deletes this phone's account and the data only this person owns.
+    func deleteAccount() async throws {
+        try await callFamilyAction("delete_account", params: [:])
+    }
+
     /// Runs a database function and turns its known error words into `DiaryError`.
     private func callFamilyAction(_ function: String, params: [String: String]) async throws {
         do {
-            try await client.rpc(function, params: params).execute()
+            if params.isEmpty {
+                try await client.rpc(function).execute()
+            } else {
+                try await client.rpc(function, params: params).execute()
+            }
         } catch let error as PostgrestError {
             if let diaryError = DiaryError(serverMessage: error.message) { throw diaryError }
             throw error
@@ -127,6 +161,21 @@ struct DiaryService: Sendable {
         } catch {
             Logger.photos.error("Entry deleted but its photo stayed behind: \(error.localizedDescription, privacy: .public)")
         }
+    }
+
+    /// Entry ids this person hid after reporting them.
+    func fetchHiddenEntryIDs() async throws -> Set<UUID> {
+        struct HiddenRow: Decodable { let entry_id: UUID }
+        let rows: [HiddenRow] = try await client.from("hidden_entries").select("entry_id").execute().value
+        return Set(rows.map(\.entry_id))
+    }
+
+    /// Reports a diary line or photo and hides it for this person.
+    func reportEntry(_ entry: Entry, reason: String) async throws {
+        try await callFamilyAction("report_entry", params: [
+            "target_entry_id": entry.id.uuidString.lowercased(),
+            "report_reason": reason,
+        ])
     }
 
     // MARK: - Money

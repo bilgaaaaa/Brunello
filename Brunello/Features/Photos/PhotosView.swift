@@ -10,7 +10,7 @@ struct PhotosView: View {
     private let columns = Array(repeating: GridItem(.flexible(), spacing: 6), count: 3)
 
     private var photos: [Entry] {
-        appState.entries.filter { $0.kind == .photo }
+        appState.visibleEntries.filter { $0.kind == .photo }
     }
 
     var body: some View {
@@ -45,6 +45,8 @@ struct PhotosView: View {
         .fullScreenCover(item: $viewedPhoto) { entry in
             PhotoViewer(entry: entry, family: family) {
                 Task { await appState.deleteEntry(entry) }
+            } onReport: { reason in
+                Task { await appState.reportEntry(entry, reason: reason) }
             }
         }
     }

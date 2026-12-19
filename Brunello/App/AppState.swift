@@ -17,6 +17,7 @@ final class AppState {
     private(set) var startErrorDetail: String?
     private(set) var family: Family?
     private(set) var entries: [Entry] = []
+    private(set) var hiddenEntryIDs: Set<UUID> = []
     private(set) var expenses: [Expense] = []
     private(set) var toast: Toast?
     private(set) var isSendingPhoto = false
@@ -55,6 +56,7 @@ final class AppState {
         guard let family = try await service.fetchFamily(userID: userID) else {
             self.family = nil
             entries = []
+            hiddenEntryIDs = []
             expenses = []
             phase = .onboarding
             return
@@ -70,10 +72,17 @@ final class AppState {
     private func loadDiary(for family: Family) async throws {
         async let loadedEntries = service.fetchEntries(petID: family.pet.id)
         async let loadedExpenses = service.fetchExpenses(petID: family.pet.id)
-        let (newEntries, newExpenses) = try await (loadedEntries, loadedExpenses)
+        async let loadedHidden = service.fetchHiddenEntryIDs()
+        let (newEntries, newExpenses, newHidden) = try await (loadedEntries, loadedExpenses, loadedHidden)
         self.family = family
         entries = newEntries
+        hiddenEntryIDs = newHidden
         expenses = newExpenses
+    }
+
+    /// Diary lines this person has not hidden after a report.
+    var visibleEntries: [Entry] {
+        entries.filter { !hiddenEntryIDs.contains($0.id) }
     }
 
     // MARK: - Onboarding
@@ -157,11 +166,25 @@ final class AppState {
         do {
             try await service.deleteEntry(entry)
             entries.removeAll { $0.id == entry.id }
+            hiddenEntryIDs.remove(entry.id)
             Logger.diary.info("Entry deleted")
             showToast("Removed from the diary")
         } catch {
             Logger.diary.error("Delete failed: \(error.localizedDescription, privacy: .public)")
             showToast("Could not remove it. Check your connection.")
+        }
+    }
+
+    /// Reports the other parent's entry and hides it on this phone.
+    func reportEntry(_ entry: Entry, reason: String) async {
+        do {
+            try await service.reportEntry(entry, reason: reason)
+            hiddenEntryIDs.insert(entry.id)
+            Logger.diary.info("Entry reported")
+            showToast("Reported. It is hidden on this phone.")
+        } catch {
+            Logger.diary.error("Report failed: \(error.localizedDescription, privacy: .public)")
+            showToast("Could not send the report. Check your connection.")
         }
     }
 
@@ -278,6 +301,51 @@ final class AppState {
         } catch {
             Logger.app.error("Updating my name failed: \(error.localizedDescription, privacy: .public)")
             showToast("Could not save. Check your connection.")
+        }
+    }
+
+    func refreshInviteCode() async {
+        do {
+            try await service.refreshInviteCode()
+            await refresh()
+            showToast("New invite code ready")
+        } catch {
+            Logger.app.error("Refreshing the invite code failed: \(error.localizedDescription, privacy: .public)")
+            showToast("Could not make a new code. Check your connection.")
+        }
+    }
+
+    /// Leaves the family and returns to onboarding. The other parent keeps the diary.
+    func leaveFamily() async {
+        do {
+            try await service.leaveFamily()
+            family = nil
+            entries = []
+            hiddenEntryIDs = []
+            expenses = []
+            phase = .onboarding
+            Logger.app.info("Left the family")
+        } catch {
+            Logger.app.error("Leaving the family failed: \(error.localizedDescription, privacy: .public)")
+            showToast("Could not leave. Check your connection.")
+        }
+    }
+
+    /// Deletes the anonymous account, then starts again with a new one.
+    func deleteAccount() async {
+        do {
+            try await service.deleteAccount()
+            try await service.signOut()
+            family = nil
+            entries = []
+            hiddenEntryIDs = []
+            expenses = []
+            userID = nil
+            Logger.app.info("Account deleted")
+            await start()
+        } catch {
+            Logger.app.error("Deleting the account failed: \(error.localizedDescription, privacy: .public)")
+            showToast("Could not delete the account. Check your connection.")
         }
     }
 

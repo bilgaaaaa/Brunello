@@ -17,6 +17,7 @@ struct OnboardingView: View {
     @State private var inviteCode = ""
     @State private var errorMessage: String?
     @State private var isWorking = false
+    @State private var hasReadPrivacyNotice = false
 
     var body: some View {
         ScrollView {
@@ -43,6 +44,11 @@ struct OnboardingView: View {
         Group {
             header(emoji: "🐶🐱", title: "Welcome to Brunello")
             lead("One diary for your pet, shared by two parents. Food, poo, pee, walks and photos. Nothing else.")
+            Text("Brunello stores the names, diary notes, photos and expenses you add so the other parent can see them. Read the privacy notice before you continue.")
+                .font(.footnote)
+                .foregroundStyle(Theme.inkSoft)
+                .multilineTextAlignment(.center)
+            LegalLinks()
             Button("Get started") { go(to: .me) }
                 .buttonStyle(PrimaryButtonStyle())
         }
@@ -91,6 +97,7 @@ struct OnboardingView: View {
                 }
             }
             .pickerStyle(.segmented)
+            privacyAcknowledgement
             errorText
             Button(isWorking ? "Creating…" : "Create the diary") {
                 run {
@@ -98,7 +105,7 @@ struct OnboardingView: View {
                 }
             }
             .buttonStyle(PrimaryButtonStyle())
-            .disabled(isWorking || !NameRules.isValidPetName(petName))
+            .disabled(isWorking || !NameRules.isValidPetName(petName) || !hasReadPrivacyNotice)
         }
     }
 
@@ -113,6 +120,7 @@ struct OnboardingView: View {
                 .multilineTextAlignment(.center)
                 .textInputAutocapitalization(.characters)
                 .autocorrectionDisabled()
+            privacyAcknowledgement
             errorText
             Button(isWorking ? "Joining…" : "Join the family") {
                 run {
@@ -120,7 +128,19 @@ struct OnboardingView: View {
                 }
             }
             .buttonStyle(PrimaryButtonStyle())
-            .disabled(isWorking || !NameRules.isValidInviteCode(inviteCode))
+            .disabled(isWorking || !NameRules.isValidInviteCode(inviteCode) || !hasReadPrivacyNotice)
+        }
+    }
+
+    private var privacyAcknowledgement: some View {
+        VStack(spacing: 10) {
+            Toggle(isOn: $hasReadPrivacyNotice) {
+                Text("I have read the privacy notice and Aydınlatma Metni.")
+                    .font(.footnote)
+                    .foregroundStyle(Theme.ink)
+            }
+            .tint(Theme.brand)
+            LegalLinks()
         }
     }
 

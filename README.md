@@ -53,7 +53,9 @@ The first parent to open the app adds the pet and sends the invite code; the sec
 
 ### Using your own Supabase project
 
-Run `supabase/migrations/20261125000000_brunello_schema.sql` in the project's SQL editor, deploy the function with `supabase functions deploy notify-parent --no-verify-jwt` (the function checks the caller's session itself), turn on anonymous sign-ins, and put the project's URL and publishable key in `Brunello/App/AppConfig.swift`.
+Run every file in `supabase/migrations/` in name order in the project's SQL editor (the original schema, then `20261219000000_compliance.sql`), deploy the function with `supabase functions deploy notify-parent --no-verify-jwt` (the function checks the caller's session itself), turn on anonymous sign-ins, and put the project's URL and publishable key in `Brunello/App/AppConfig.swift`.
+
+Before App Store submission, set a real support email in `Brunello/App/LegalInfo.swift` and host a public Privacy Policy URL for App Store Connect. The in-app notice is already shown on onboarding and in the Family tab. To take down a reported diary line, review `public.content_reports` and run `select public.takedown_reported_entry('<entry-id>');` in the SQL editor.
 
 ## Naming used everywhere
 

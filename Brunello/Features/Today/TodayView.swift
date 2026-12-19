@@ -9,14 +9,15 @@ struct TodayView: View {
     @State private var sheetKind: EntryKind?
     @State private var isChoosingPhoto = false
     @State private var viewedPhoto: Entry?
+    @State private var reportedEntry: Entry?
 
     private var dayEntries: [Entry] {
-        appState.entries.filter { Calendar.current.isDate($0.occurredAt, inSameDayAs: selectedDay) }
+        appState.visibleEntries.filter { Calendar.current.isDate($0.occurredAt, inSameDayAs: selectedDay) }
     }
 
     /// The oldest day that has an entry; the day navigator stops there.
     private var earliestDay: Date {
-        Calendar.current.startOfDay(for: appState.entries.last?.occurredAt ?? .now)
+        Calendar.current.startOfDay(for: appState.visibleEntries.last?.occurredAt ?? .now)
     }
 
     private var diaryTitle: String {
@@ -28,7 +29,9 @@ struct TodayView: View {
             VStack(spacing: 16) {
                 PetHeader(family: family)
                 if family.otherParent == nil {
-                    InviteCard(pet: family.pet)
+                    InviteCard(pet: family.pet) {
+                        Task { await appState.refreshInviteCode() }
+                    }
                 }
                 DayNavigator(selectedDay: $selectedDay, earliestDay: earliestDay)
                 DaySummaryView(kinds: Array(family.pet.species.kinds.prefix(Species.summaryKindCount)), entries: dayEntries)
@@ -55,6 +58,13 @@ struct TodayView: View {
         .fullScreenCover(item: $viewedPhoto) { entry in
             PhotoViewer(entry: entry, family: family) {
                 Task { await appState.deleteEntry(entry) }
+            } onReport: { reason in
+                Task { await appState.reportEntry(entry, reason: reason) }
+            }
+        }
+        .sheet(item: $reportedEntry) { entry in
+            ReportSheet { reason in
+                Task { await appState.reportEntry(entry, reason: reason) }
             }
         }
     }
@@ -84,6 +94,12 @@ struct TodayView: View {
                                     Task { await appState.deleteEntry(entry) }
                                 } label: {
                                     Label("Remove from the diary", systemImage: "trash")
+                                }
+                            } else {
+                                Button {
+                                    reportedEntry = entry
+                                } label: {
+                                    Label("Report", systemImage: "flag")
                                 }
                             }
                         }

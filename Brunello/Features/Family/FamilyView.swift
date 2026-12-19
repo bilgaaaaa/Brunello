@@ -13,6 +13,8 @@ struct FamilyView: View {
     @State private var nickname = ""
     @State private var isChoosingPetPhoto = false
     @State private var notificationStatus = UNAuthorizationStatus.notDetermined
+    @State private var isConfirmingLeave = false
+    @State private var isConfirmingDelete = false
 
     private var isPetChanged: Bool {
         NameRules.clean(petName) != family.pet.name || species != family.pet.species || currencyCode != family.pet.currencyCode
@@ -33,7 +35,9 @@ struct FamilyView: View {
                 SectionLabel("Parents (2 seats)")
                 parentsCard
                 if family.otherParent == nil {
-                    InviteCard(pet: family.pet)
+                    InviteCard(pet: family.pet) {
+                        Task { await appState.refreshInviteCode() }
+                    }
                 }
                 SectionLabel("My name")
                 nameCard
@@ -42,6 +46,9 @@ struct FamilyView: View {
                 SectionLabel("Notifications")
                 notificationsCard
                 ruleCard
+                SectionLabel("Privacy and account")
+                LegalCard()
+                accountCard
             }
             .padding(.horizontal, Theme.screenPadding)
             .padding(.vertical, 12)
@@ -53,6 +60,20 @@ struct FamilyView: View {
         .task { notificationStatus = await PushService.status() }
         .photoSourcePicker(isPresented: $isChoosingPetPhoto, title: "A picture of \(family.pet.name)") { image in
             Task { await appState.updatePetPhoto(image) }
+        }
+        .confirmationDialog("Leave this family?", isPresented: $isConfirmingLeave, titleVisibility: .visible) {
+            Button("Leave the family", role: .destructive) {
+                Task { await appState.leaveFamily() }
+            }
+        } message: {
+            Text("You will stop seeing \(family.pet.name)'s diary. The other parent keeps it. This is also how you block further sharing with them.")
+        }
+        .confirmationDialog("Delete your account?", isPresented: $isConfirmingDelete, titleVisibility: .visible) {
+            Button("Delete account", role: .destructive) {
+                Task { await appState.deleteAccount() }
+            }
+        } message: {
+            Text("This removes your anonymous account, your membership and this phone's notification token. If you are the last parent, \(family.pet.name)'s diary and photos are deleted too.")
         }
     }
 
@@ -224,6 +245,20 @@ struct FamilyView: View {
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(EntryKind.walk.tint, in: RoundedRectangle(cornerRadius: Theme.cornerRadius, style: .continuous))
+    }
+
+    private var accountCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("You can report a diary line or photo from the other parent, leave the family, or delete this account.")
+                .font(.footnote)
+                .foregroundStyle(Theme.inkSoft)
+            Button("Leave the family") { isConfirmingLeave = true }
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(Theme.brand)
+            Button("Delete account", role: .destructive) { isConfirmingDelete = true }
+                .font(.subheadline.weight(.semibold))
+        }
+        .card()
     }
 
     /// Fills the text fields from the saved family.

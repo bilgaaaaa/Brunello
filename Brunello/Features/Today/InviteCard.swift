@@ -3,6 +3,7 @@ import SwiftUI
 /// Shown while the second parent has not joined yet: the invite code and a way to send it.
 struct InviteCard: View {
     let pet: Pet
+    var onRefresh: (() -> Void)? = nil
 
     @State private var isCopied = false
 
@@ -13,7 +14,7 @@ struct InviteCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Invite the other parent").font(.headline).foregroundStyle(Theme.ink)
-            Text("Only someone with this code can join \(pet.name)'s diary. It works once.")
+            Text("Only someone with this code can join \(pet.name)'s diary. It works once, and unused codes expire after 14 days.")
                 .font(.footnote)
                 .foregroundStyle(Theme.inkSoft)
             Text(pet.inviteCode)
@@ -37,6 +38,11 @@ struct InviteCard: View {
                     Label(isCopied ? "Copied" : "Copy", systemImage: isCopied ? "checkmark" : "doc.on.doc")
                 }
                 .buttonStyle(PrimaryButtonStyle())
+            }
+            if let onRefresh {
+                Button("Get a new code", action: onRefresh)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Theme.brand)
             }
         }
         .padding(14)
