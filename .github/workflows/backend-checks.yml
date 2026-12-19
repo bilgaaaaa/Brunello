@@ -9,6 +9,7 @@ on:
       - "Brunello/Models/**"
       - "Brunello/Services/DiaryService.swift"
       - "Brunello/App/AppConfig.swift"
+      - "Brunello/App/LegalInfo.swift"
       - ".github/workflows/backend-checks.yml"
   workflow_dispatch:
 

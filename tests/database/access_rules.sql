@@ -31,7 +31,15 @@ select pg_temp.try_as(:A, 'A creates Bruno', $$select public.create_pet(' Bruno 
 select pg_temp.try_as(:A, 'A cannot create a second pet', $$select public.create_pet('Rex','dog','EUR','Sofia','Mama')$$, 'error:already_in_family');
 select pg_temp.try_as(:A, 'A sees exactly one pet', $q$do $do$ begin if (select count(*) from public.pets) <> 1 then raise exception 'count'; end if; end $do$$q$, 'ok:%');
 select pg_temp.try_as(:C, 'C sees no pets', $q$do $do$ begin if (select count(*) from public.pets) <> 0 then raise exception 'leak'; end if; end $do$$q$, 'ok:%');
-select pg_temp.try_as(:B, 'wrong code is rejected', $$select public.join_pet('ZZZZZZ','Marco','Papà')$$, 'error:invite_not_found');
+select pg_temp.try_as(:B, 'wrong code is rejected', $$select public.join_pet('ZZZZZZ','Marco','Papà')$$, 'ok:%');
+select pg_temp.try_as(:B, 'B still has no family after a wrong code', $q$do $do$ begin if (select count(*) from public.parents) <> 0 then raise exception 'joined'; end if; end $do$$q$, 'ok:%');
+
+update public.pets set invite_expires_at = now() - interval '1 minute';
+select invite_code as code, id as pet_id from public.pets \gset
+select format($$select public.join_pet('%s','Marco','Papà')$$, :'code') as expired_join_sql \gset
+select pg_temp.try_as(:B, 'expired code is rejected', :'expired_join_sql', 'ok:%');
+select pg_temp.try_as(:B, 'B still has no family after an expired code', $q$do $do$ begin if (select count(*) from public.parents) <> 0 then raise exception 'joined'; end if; end $do$$q$, 'ok:%');
+select pg_temp.try_as(:A, 'A issues a new invite code', $$select public.refresh_invite_code()$$, 'ok:1');
 
 select invite_code as code, id as pet_id from public.pets \gset
 select id as parent_a from public.parents where user_id = :A \gset
@@ -102,4 +110,36 @@ do $$ begin
   if (select currency_code from public.pets) <> 'GBP' then raise exception 'FAIL currency'; end if;
   if (select invite_code from public.pets) !~ '^[A-HJKMNP-Z2-9]{6}$' then raise exception 'FAIL invite code shape'; end if;
   raise notice 'PASS  final state checks';
+end $$;
+
+-- Compliance: reports, leaving, account deletion and join-attempt limits.
+insert into auth.users (id) values ('dddddddd-0000-0000-0000-000000000004');
+\set D '''dddddddd-0000-0000-0000-000000000004'''
+
+select id as walk_id from public.entries where kind = 'walk' \gset
+select pg_temp.try_as(:A, 'A reports B''s walk', format($$select public.report_entry('%s','inappropriate')$$, :'walk_id'), 'ok:%');
+select pg_temp.try_as(:A, 'A sees the report and the hidden entry', $q$do $do$ begin if (select count(*) from public.content_reports) <> 1 or (select count(*) from public.hidden_entries) <> 1 then raise exception 'count'; end if; end $do$$q$, 'ok:%');
+select pg_temp.try_as(:B, 'B cannot see A''s report', $q$do $do$ begin if (select count(*) from public.content_reports) <> 0 then raise exception 'leak'; end if; end $do$$q$, 'ok:%');
+select pg_temp.try_as(:C, 'C cannot report a diary line', format($$select public.report_entry('%s','spam')$$, :'walk_id'), 'error:not_found');
+select pg_temp.try_as(:A, 'authenticated users cannot take content down', format($$select public.takedown_reported_entry('%s')$$, :'walk_id'), 'error:permission denied%');
+
+select pg_temp.try_as(:B, 'B leaves the family', $$select public.leave_family()$$, 'ok:%');
+select pg_temp.try_as(:A, 'A still has the diary after B leaves', $q$do $do$ begin if (select count(*) from public.parents) <> 1 then raise exception 'count'; end if; end $do$$q$, 'ok:%');
+select pg_temp.try_as(:B, 'B is no longer in the family', $q$do $do$ begin if (select count(*) from public.parents) <> 0 then raise exception 'still in'; end if; end $do$$q$, 'ok:%');
+
+select pg_temp.try_as(:D, 'D can try a wrong code', $$select public.join_pet('ZZZZZZ','Eve','Eve')$$, 'ok:%');
+select pg_temp.try_as(:D, 'D can try a wrong code again', $$select public.join_pet('YYYYYY','Eve','Eve')$$, 'ok:%');
+select pg_temp.try_as(:D, 'D can try a wrong code 3', $$select public.join_pet('XXXXXX','Eve','Eve')$$, 'ok:%');
+select pg_temp.try_as(:D, 'D can try a wrong code 4', $$select public.join_pet('WWWWWW','Eve','Eve')$$, 'ok:%');
+select pg_temp.try_as(:D, 'D can try a wrong code 5', $$select public.join_pet('VVVVVV','Eve','Eve')$$, 'ok:%');
+select pg_temp.try_as(:D, 'D can try a wrong code 6', $$select public.join_pet('TTTTTT','Eve','Eve')$$, 'ok:%');
+select pg_temp.try_as(:D, 'D can try a wrong code 7', $$select public.join_pet('SSSSSS','Eve','Eve')$$, 'ok:%');
+select pg_temp.try_as(:D, 'D can try a wrong code 8', $$select public.join_pet('RRRRRR','Eve','Eve')$$, 'ok:%');
+select pg_temp.try_as(:D, 'D is blocked after too many tries', $$select public.join_pet('QQQQQQ','Eve','Eve')$$, 'error:too_many_attempts');
+
+select pg_temp.try_as(:A, 'A deletes the account', $$select public.delete_account()$$, 'ok:%');
+do $$ begin
+  if exists (select 1 from public.pets) then raise exception 'FAIL pet stayed after last parent deleted the account'; end if;
+  if exists (select 1 from auth.users where id = 'aaaaaaaa-0000-0000-0000-000000000001') then raise exception 'FAIL account stayed'; end if;
+  raise notice 'PASS  account deletion removes the last parent''s pet';
 end $$;

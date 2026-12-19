@@ -1,13 +1,15 @@
 import SwiftUI
 
-/// One photo, full screen, with who took it, plus sharing and (for your own) deleting.
+/// One photo, full screen, with who took it, plus sharing, deleting your own, or reporting the other parent's.
 struct PhotoViewer: View {
     let entry: Entry
     let family: Family
     let onDelete: () -> Void
+    var onReport: ((String) -> Void)? = nil
 
     @Environment(\.dismiss) private var dismiss
     @State private var image: UIImage?
+    @State private var isReporting = false
 
     var body: some View {
         ZStack {
@@ -55,6 +57,12 @@ struct PhotoViewer: View {
                         } label: {
                             Label("Delete", systemImage: "trash")
                         }
+                    } else if onReport != nil {
+                        Button {
+                            isReporting = true
+                        } label: {
+                            Label("Report", systemImage: "flag")
+                        }
                     }
                 }
                 .font(.subheadline.weight(.bold))
@@ -65,6 +73,12 @@ struct PhotoViewer: View {
         .tint(.white)
         .task {
             image = await PhotoStore.shared.image(for: entry.photoPath ?? "")
+        }
+        .sheet(isPresented: $isReporting) {
+            ReportSheet { reason in
+                onReport?(reason)
+                dismiss()
+            }
         }
     }
 }

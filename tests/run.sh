@@ -4,7 +4,7 @@
 set -eu
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
-MIGRATION="$ROOT/supabase/migrations/20261125000000_brunello_schema.sql"
+MIGRATIONS="$ROOT/supabase/migrations"
 JWT_SECRET="local-test-secret-at-least-32-characters-long"
 CHECK_SOURCES="$ROOT/tests/data-layer/Sources/DataLayerCheck"
 
@@ -26,7 +26,9 @@ start_database() {
   done
   sleep 2
   docker exec -i brunello-test-db psql -U postgres -v ON_ERROR_STOP=1 -q < "$ROOT/tests/stack/stubs.sql" 2>&1 | grep -v "wal_level\|HINT" || true
-  docker exec -i brunello-test-db psql -U postgres -v ON_ERROR_STOP=1 -q < "$MIGRATION"
+  for migration in "$MIGRATIONS"/*.sql; do
+    docker exec -i brunello-test-db psql -U postgres -v ON_ERROR_STOP=1 -q < "$migration"
+  done
 }
 
 echo "== 1/2 Database access rules =="
