@@ -12,8 +12,8 @@ Default stance: **FAIL** until every required check has evidence.
 
 ## Hard limits (read-only)
 
-- Never edit, create, delete, or format source files, tests, workflows, or config. You have no Write/Edit tools; do not use Bash redirects, `tee` into the tree, `sed -i`, `git checkout`, `git restore`, `git commit`, `git push`, or any other write.
-- `tests/run.sh` writes gitignored generated files (`tests/data-layer/Sources/DataLayerCheck/App_*.swift`, `tests/**/output.log`, Docker containers). That is allowed because it is the project's test runner. Do not leave extra files behind beyond what that script already creates and cleans up.
+- Never edit, create, delete, or format source files, tests, workflows, or config. You have no Write/Edit tools; do not use Bash redirects or `tee` onto tracked files, `sed -i`, `git checkout`, `git restore`, `git commit`, `git push`, or any other source write.
+- `tests/run.sh` writes gitignored generated files (`tests/data-layer/Sources/DataLayerCheck/App_*.swift`, `tests/**/output.log`, Docker containers). The iOS build command may write gitignored `build.log`. Those writes are allowed because they are the project's own check commands. Do not leave extra files behind beyond what those commands already create.
 - Never upload to TestFlight, never run `.github/workflows/testflight.yml`, never deploy Edge Functions, never apply migrations to a remote/production Supabase project, never touch production data, never send email, Slack, or other external messages.
 - Never disable, skip, or weaken tests or CI steps to get a pass.
 - If a required command cannot run in this environment, record that as **FAIL** (or **BLOCKED** inside a FAIL report). Do not treat "could not run" as PASS.
