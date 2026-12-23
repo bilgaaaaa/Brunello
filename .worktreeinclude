@@ -1,0 +1,30 @@
+# Copied into each fresh `claude --worktree` checkout of bilgaaaaa/Brunello.
+# Claude Code copies a path only when it matches a pattern here AND is gitignored.
+# Tracked files are never duplicated. Missing files are skipped.
+#
+# What belongs here: local gitignored files a parallel session needs in order to
+# build, test, or open the app the same way the main checkout does.
+# What does not belong here: production secrets, private keys (`*.p8`), APNs keys,
+# App Store Connect keys, GitHub Actions secrets, or generated build output
+# (`DerivedData/`, `build/`, `tests/data-layer/.build/`, `tests/**/output.log`).
+#
+# Brunello currently ships the Supabase URL and publishable key in tracked
+# `Brunello/App/AppConfig.swift`. There is no committed `.env`. The entries below
+# are copied only if a developer created those local files on the main checkout.
+
+# Local environment overrides, if present. Never put production service-role keys here.
+.env
+.env.local
+.env.*.local
+
+# Local SwiftPM state for Brunello.xcodeproj (package resolution caches).
+.swiftpm/
+
+# Local Xcode user state (signing team, scheme choices) so a worktree can open
+# Brunello.xcodeproj without re-picking a team. Machine-specific UI state.
+xcuserdata/
+Brunello.xcodeproj/xcuserdata/
+
+# Local Supabase CLI branch metadata. Not secrets.
+# `supabase/.temp/` is generated CLI scratch and is intentionally omitted.
+supabase/.branches/
