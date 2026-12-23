@@ -18,3 +18,13 @@ tests/data-layer/.build/
 tests/data-layer/Package.resolved
 tests/data-layer/Sources/DataLayerCheck/App_*.swift
 tests/**/output.log
+
+# Claude Code parallel worktrees (created by `claude --worktree`)
+.claude/worktrees/
+
+# Local-only developer files. Never commit these. `.worktreeinclude` copies the
+# non-secret ones into fresh worktrees. Private keys stay out of that list.
+.env
+.env.local
+.env.*.local
+*.p8
