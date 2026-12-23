@@ -12,6 +12,10 @@ let package = Package(
             name: "DataLayerCheck",
             dependencies: [.product(name: "Supabase", package: "supabase-swift")],
             swiftSettings: [.swiftLanguageMode(.v5)]
+        ),
+        .executableTarget(
+            name: "BoundaryCheck",
+            swiftSettings: [.swiftLanguageMode(.v5)]
         )
     ]
 )
