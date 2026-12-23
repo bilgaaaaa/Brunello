@@ -75,4 +75,5 @@ The pet's sentences live in two places that must stay in step: `Brunello/Models/
 ## Checks
 
 - **iOS build** (`.github/workflows/ios-build.yml`) compiles the app with Xcode on every change.
-- **Backend checks** (`.github/workflows/backend-checks.yml`) run `tests/run.sh`: the database access rules are tried by three people (two parents and a stranger), then the app's real data code runs end to end against a local stand-in for Supabase, including the notification function with a fake Apple server.
+- **Backend checks** (`.github/workflows/backend-checks.yml`) run `tests/run.sh`: boundary values for names, invite codes, money, day and month edges, then the database access rules tried by three people (two parents and a stranger), then the app's real data code end to end against a local stand-in for Supabase, including the notification function with a fake Apple server.
+- **Quality Gate** (`CLAUDE.md` and `.github/copilot-instructions.md`) forbids coding agents from weakening tests, changing domain thresholds without an explicit request, or loosening CI.
